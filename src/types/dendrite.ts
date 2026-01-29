@@ -1,5 +1,4 @@
 export type Difficulty = "beginner" | "intermediate" | "advanced";
-import type { Quiz } from "@/lib/quizSchema";
 
 export type DendriteNode = {
   id: string;

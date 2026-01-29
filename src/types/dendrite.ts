@@ -1,12 +1,14 @@
 export type Difficulty = "beginner" | "intermediate" | "advanced";
+import type { Quiz } from "@/lib/quizSchema";
 
 export type DendriteNode = {
   id: string;
   title: string;
   summary: string;
   difficulty: Difficulty;
-  estimatedTime: string; // e.g. "15 min"
+  estimatedTime: string;
   generated?: boolean; // ghost nodes
+  reason?: string; // ✅ why this ghost node exists
 };
 
 export type DendriteEdge = {

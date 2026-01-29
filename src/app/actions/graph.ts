@@ -4,6 +4,7 @@ import { zodToJsonSchema } from "zod-to-json-schema";
 import { getGeminiClient, getModelId } from "@/lib/gemini";
 import { withRetry } from "@/lib/retry";
 import { DendriteGraphSchema } from "@/lib/graphSchema";
+import { mapGeminiError } from "@/lib/geminiErrors";
 
 function uniqId(prefix: string, i: number) {
   return `${prefix}-${i}-${Math.random().toString(16).slice(2, 8)}`;
@@ -93,15 +94,17 @@ export async function generateGraphAction(formData: FormData) {
     }
   }
 
-  const system = [
-    "You are Dendrite, a pedagogical architect.",
-    "Analyze the provided resources and return a strictly valid JSON object with nodes and edges.",
-    "Break down content into atomic concepts.",
-    "Order logically via dependencies (edges go prerequisite -> dependent).",
-    "Identify MISSING prerequisites not present in the resources and include them as nodes with generated=true.",
-    "Each node must have: id, title, summary, difficulty (beginner|intermediate|advanced), estimatedTime (e.g. '15 min'), generated (boolean).",
-    "Return JSON ONLY. No markdown. No extra keys.",
-  ].join("\n");
+const system = [
+  "You are Dendrite, a pedagogical architect.",
+  "Analyze the provided resources and return a strictly valid JSON object with nodes and edges.",
+  "Break down content into atomic concepts.",
+  "Order logically via dependencies (edges go prerequisite -> dependent).",
+  "Identify MISSING prerequisites not present in the resources and include them as nodes with generated=true.",
+  "Each node must have: id, title, summary, difficulty (beginner|intermediate|advanced), estimatedTime (e.g. '15 min'), generated (boolean).",
+  "If generated=true, also include a short 'reason' explaining WHY this prerequisite is needed and which concept depends on it.",
+  "Return JSON ONLY. No markdown. No extra keys.",
+].join("\n");
+
 
   const promptParts: string[] = [];
   promptParts.push(system);
@@ -116,7 +119,7 @@ export async function generateGraphAction(formData: FormData) {
   }
 
   promptParts.push(
-    "Now produce the JSON graph. Use short, stable ids (kebab-case or snake_case)."
+    "Now produce the JSON graph. Use short, stable ids (kebab-case or snake_case).For ghost nodes (generated=true), 'reason' must be one sentence, concrete and specific."
   );
 
   contents.push({ text: promptParts.join("\n\n") });
@@ -142,13 +145,6 @@ export async function generateGraphAction(formData: FormData) {
 
   return { ok: true as const, graph };
 } catch (err: any) {
-  const msg = String(err?.message ?? err);
-  return {
-    ok: false as const,
-    error:
-      msg.includes("JSON") || msg.includes("parse")
-        ? "The model returned invalid JSON. Try again (or reduce inputs)."
-        : msg,
-  };
-    }
+  return { ok: false, error: mapGeminiError(err) };
+  }
 }

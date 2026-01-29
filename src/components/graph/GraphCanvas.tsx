@@ -18,18 +18,24 @@ import { ConceptNode } from "./ConceptNode";
 
 const nodeTypes = { concept: ConceptNode };
 
-function computeLocked(nodes: Node[], edges: Edge[], completed: Record<string, boolean>) {
+function computeLockInfo(nodes: Node[], edges: Edge[], completed: Record<string, boolean>) {
   const incoming = new Map<string, string[]>();
   for (const e of edges) {
     incoming.set(e.target, [...(incoming.get(e.target) ?? []), e.source]);
   }
+
   const locked = new Map<string, boolean>();
+  const missing = new Map<string, string[]>();
+
   for (const n of nodes) {
     const prereqs = incoming.get(n.id) ?? [];
-    const isUnlocked = prereqs.every((p) => completed[p] === true);
-    locked.set(n.id, prereqs.length ? !isUnlocked : false);
+    const missingPrereqs = prereqs.filter((p) => completed[p] !== true);
+    const isLocked = prereqs.length ? missingPrereqs.length > 0 : false;
+    locked.set(n.id, isLocked);
+    missing.set(n.id, missingPrereqs);
   }
-  return locked;
+
+  return { locked, missing };
 }
 
 export function GraphCanvas() {
@@ -56,6 +62,7 @@ export function GraphCanvas() {
         difficulty: n.difficulty,
         estimatedTime: n.estimatedTime,
         generated: n.generated,
+        reason: n.reason, // ✅ NEW
       },
     }));
 
@@ -78,12 +85,14 @@ export function GraphCanvas() {
         return;
       }
 
-      const lockedMap = computeLocked(base.nodes, base.edges, completed);
+      const { locked, missing } = computeLockInfo(base.nodes, base.edges, completed);
+
       const decoratedNodes = base.nodes.map((n) => ({
         ...n,
         data: {
           ...(n.data as any),
-          locked: lockedMap.get(n.id) ?? false,
+          locked: locked.get(n.id) ?? false,
+          missingPrereqs: missing.get(n.id) ?? [],
           completed: completed[n.id] === true,
         },
       }));
@@ -101,7 +110,6 @@ export function GraphCanvas() {
     };
   }, [base, completed]);
 
-  // ✅ IMPORTANT: fitView cuando ya existan nodos (layout async)
   useEffect(() => {
     if (!rf) return;
     if (rfNodes.length === 0) return;
@@ -140,31 +148,36 @@ export function GraphCanvas() {
   }
 
   return (
-  <div className="relative h-full w-full min-h-0">
-    <div className="absolute left-3 top-3 z-10 rounded-md border bg-background/80 px-2 py-1 text-xs text-muted-foreground">
-      {rfNodes.length} nodes • {rfEdges.length} edges
-    </div>
+    <div className="relative h-full w-full min-h-0">
+      <div className="absolute left-3 top-3 z-10 rounded-md border bg-background/80 px-2 py-1 text-xs text-muted-foreground">
+        {rfNodes.length} nodes • {rfEdges.length} edges
+      </div>
 
-    <ReactFlow
-      className="h-full w-full"
-      style={{ width: "100%", height: "100%" }}
-      nodes={rfNodes}
-      edges={rfEdges}
-      nodeTypes={nodeTypes}
-      onInit={setRf}
-      onNodeClick={(_, node) => {
-        const locked = Boolean((node.data as any)?.locked);
-        if (locked) {
-          toast.message("Locked node", { description: "Complete prerequisites first." });
-          return;
-        }
-        selectNode(node.id);
-      }}
-    >
-      <Background />
-      <Controls />
-      <MiniMap />
-    </ReactFlow>
-  </div>
-);
+      <ReactFlow
+        className="h-full w-full"
+        style={{ width: "100%", height: "100%" }}
+        nodes={rfNodes}
+        edges={rfEdges}
+        nodeTypes={nodeTypes}
+        onInit={setRf}
+        onNodeClick={(_, node) => {
+          const locked = Boolean((node.data as any)?.locked);
+          if (locked) {
+            const ids = ((node.data as any)?.missingPrereqs ?? []) as string[];
+            toast.message("Locked node", {
+              description: ids.length
+                ? `Missing prerequisites: ${ids.join(", ")}`
+                : "Complete prerequisites first.",
+            });
+            return;
+          }
+          selectNode(node.id);
+        }}
+      >
+        <Background />
+        <Controls />
+        <MiniMap />
+      </ReactFlow>
+    </div>
+  );
 }

@@ -115,6 +115,30 @@
   --sidebar-ring: oklch(0.551 0.027 264.364);
 }
 
+.prose table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.prose th,
+.prose td {
+  border: 1px solid hsl(var(--border));
+  padding: 0.5rem;
+  text-align: left;
+}
+
+.prose thead th {
+  background: hsl(var(--muted));
+}
+
+.prose code {
+  background: hsl(var(--muted));
+  padding: 0.1rem 0.25rem;
+  border-radius: 0.25rem;
+}
+
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

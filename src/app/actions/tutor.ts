@@ -3,6 +3,7 @@
 import { getGeminiClient, getModelId } from "@/lib/gemini";
 import { withRetry } from "@/lib/retry";
 import type { DendriteNode, TutorMessage } from "@/types/dendrite";
+import { mapGeminiError } from "@/lib/geminiErrors";
 
 type TutorResult =
   | { ok: true; text: string }
@@ -53,7 +54,7 @@ export async function tutorAction(args: {
     .filter(Boolean)
     .join("\n\n");
 
-  try {
+    try {
     const response = await withRetry(() =>
       ai.models.generateContent({
         model,
@@ -62,12 +63,11 @@ export async function tutorAction(args: {
     );
 
     const text = response.text ?? "";
-    if (!text.trim()) {
-      return { ok: false, error: "Empty response from model." };
-    }
+    if (!text.trim()) return { ok: false, error: "Empty response from model." };
 
     return { ok: true, text };
   } catch (err: any) {
-    return { ok: false, error: String(err?.message ?? err) };
+    return { ok: false, error: mapGeminiError(err) };
   }
+
 }

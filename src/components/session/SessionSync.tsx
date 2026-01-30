@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { useDendriteStore } from "@/store/dendrite";
-import { saveSessionAction } from "@/app/actions/session";
+import { updateSessionAction } from "@/app/actions/session";
 
 export function SessionSync() {
   const sessionId = useDendriteStore((s) => s.sessionId);
@@ -11,7 +11,7 @@ export function SessionSync() {
   const completed = useDendriteStore((s) => s.completed);
   const quizzes = useDendriteStore((s) => s.quizzes);
 
-  const timer = useRef<any>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (!sessionId || !graph) return;
@@ -19,12 +19,14 @@ export function SessionSync() {
     if (timer.current) clearTimeout(timer.current);
 
     timer.current = setTimeout(async () => {
-      await saveSessionAction({
+      await updateSessionAction({
         sessionId,
-        graph,
-        chats,
-        completed,
-        quizzes,
+        patch: {
+          graph,
+          chats,
+          completed,
+          quizzes,
+        },
       });
     }, 1200);
 

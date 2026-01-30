@@ -1,50 +1,52 @@
 "use server";
 
-import type { DendriteGraph, TutorMessage } from "@/types/dendrite";
+import { z } from "zod";
+import type { DendriteGraph, TutorMessage } from "@/store/dendrite";
 import type { Quiz } from "@/lib/quizSchema";
-import { createSession, getSession, saveSession } from "@/lib/sessionStore";
-import { mapGeminiError } from "@/lib/geminiErrors";
+import { createSession, updateSession, type DendriteSession } from "@/lib/sessionStore";
 
-export async function createSessionAction(args: { graph: DendriteGraph }) {
-  try {
-    const session = await createSession({
-      graph: args.graph,
-      chats: {},
-      completed: {},
-      quizzes: {},
-    });
-    return { ok: true as const, sessionId: session.id };
-  } catch (err: any) {
-    return { ok: false as const, error: mapGeminiError(err) };
-  }
-}
+const CreateSchema = z.object({
+  graph: z.any(),
+  chats: z.record(z.any()).optional(),
+  completed: z.record(z.boolean()).optional(),
+  quizzes: z.record(z.any()).optional(),
+});
 
-export async function loadSessionAction(sessionId: string) {
-  try {
-    const session = await getSession(sessionId);
-    if (!session) return { ok: false as const, error: "Session not found." };
-    return { ok: true as const, session };
-  } catch (err: any) {
-    return { ok: false as const, error: mapGeminiError(err) };
-  }
-}
-
-export async function saveSessionAction(args: {
-  sessionId: string;
+export async function createSessionAction(input: {
   graph: DendriteGraph;
-  chats: Record<string, TutorMessage[]>;
-  completed: Record<string, boolean>;
-  quizzes: Record<string, Quiz | undefined>;
+  chats?: Record<string, TutorMessage[]>;
+  completed?: Record<string, boolean>;
+  quizzes?: Record<string, Quiz | undefined>;
 }) {
   try {
-    await saveSession(args.sessionId, {
-      graph: args.graph,
-      chats: args.chats,
-      completed: args.completed,
-      quizzes: args.quizzes,
+    const parsed = CreateSchema.safeParse(input);
+    if (!parsed.success) {
+      return { ok: false as const, error: "Invalid payload for createSession." };
+    }
+
+    const id = await createSession({
+      graph: input.graph,
+      chats: input.chats ?? {},
+      completed: input.completed ?? {},
+      quizzes: input.quizzes ?? {},
     });
-    return { ok: true as const };
-  } catch (err: any) {
-    return { ok: false as const, error: mapGeminiError(err) };
+
+    return { ok: true as const, sessionId: id };
+  } catch (e: any) {
+    return { ok: false as const, error: e?.message ?? "Failed to create session." };
+  }
+}
+
+export async function updateSessionAction(input: {
+  sessionId: string;
+  patch: Partial<Omit<DendriteSession, "id">>;
+}) {
+  try {
+    const ok = await updateSession(input.sessionId, input.patch);
+    return ok
+      ? { ok: true as const }
+      : { ok: false as const, error: "Session not found (or invalid)." };
+  } catch (e: any) {
+    return { ok: false as const, error: e?.message ?? "Failed to update session." };
   }
 }

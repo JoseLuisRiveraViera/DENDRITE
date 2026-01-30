@@ -2,13 +2,14 @@
 
 import { zodToJsonSchema } from "zod-to-json-schema";
 import { QuizSchema } from "@/lib/quizSchema";
+import type { Quiz } from "@/lib/quizSchema";
 import type { DendriteNode, TutorMessage } from "@/types/dendrite";
 import { getGeminiClient, getModelId } from "@/lib/gemini";
 import { withRetry } from "@/lib/retry";
 import { mapGeminiError } from "@/lib/geminiErrors";
 
 type QuizResult =
-  | { ok: true; quiz: any }
+  | { ok: true; quiz: Quiz }
   | { ok: false; error: string };
 
 export async function generateQuizAction(args: {
@@ -64,7 +65,7 @@ export async function generateQuizAction(args: {
     const parsed = QuizSchema.parse(json);
 
     // clamp answerIndex within range
-    const quiz = {
+    const quiz: Quiz = {
       ...parsed,
       questions: parsed.questions.map((q) => ({
         ...q,

@@ -7,12 +7,16 @@ import { SessionHydrator } from "@/components/session/SessionHydrator";
 import { SessionSync } from "@/components/session/SessionSync";
 import { getSession } from "@/lib/sessionStore";
 
+export const dynamic = "force-dynamic";
+
 export default async function DashboardPage({
   searchParams,
 }: {
-  searchParams?: { s?: string };
+  // ✅ soporta Next que manda searchParams como Promise, y también objeto normal
+  searchParams?: { s?: string } | Promise<{ s?: string }>;
 }) {
-  const requestedId = searchParams?.s ? String(searchParams.s) : undefined;
+  const sp = searchParams ? await searchParams : undefined;
+  const requestedId = sp?.s ? String(sp.s) : undefined;
 
   let session = null;
   if (requestedId) {

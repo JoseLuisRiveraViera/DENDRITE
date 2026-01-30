@@ -1,28 +1,56 @@
-import ELK from "elkjs/lib/elk.bundled.js";
-import type { Node, Edge } from "reactflow";
+//src/lib/layout.ts
+import ELK, { type ElkNode } from "elkjs/lib/elk.bundled";
+import type { Edge, Node } from "reactflow";
+
+export type ElkDirection = "RIGHT" | "LEFT" | "UP" | "DOWN";
 
 const elk = new ELK();
 
-const NODE_W = 280;
-const NODE_H = 120;
+// ✅ Debe coincidir con el tamaño visual real del ConceptNode
+// Si sigues viendo overlaps, sube height a 160/170.
+export const RF_NODE_SIZE = { width: 280, height: 150 };
 
 export async function layoutWithElk(
   nodes: Node[],
   edges: Edge[],
-  direction: "RIGHT" | "DOWN" = "RIGHT"
-) {
-  const graph = {
+  direction: ElkDirection = "RIGHT"
+): Promise<{ nodes: Node[]; edges: Edge[] }> {
+  if (!nodes.length) return { nodes, edges };
+
+  const graph: ElkNode = {
     id: "root",
     layoutOptions: {
       "elk.algorithm": "layered",
       "elk.direction": direction,
-      "elk.layered.spacing.nodeNodeBetweenLayers": "80",
-      "elk.spacing.nodeNode": "40",
+
+      // ✅ Edge routing más limpio (reduce “cruces” raros y solapes visuales)
+      "elk.layered.edgeRouting": "ORTHOGONAL",
+
+      // ✅ Evita compactación agresiva y mejora estabilidad
+      "elk.layered.compaction.postCompaction.strategy": "LEFT_RIGHT",
+      "elk.layered.compaction.postCompaction.constraint": "NONE",
+
+      // ✅ Espaciados: más aire = menos overlaps
+      "elk.spacing.nodeNode": "70",
+      "elk.layered.spacing.nodeNodeBetweenLayers": "140",
+      "elk.layered.spacing.edgeNodeBetweenLayers": "50",
+      "elk.layered.spacing.edgeEdgeBetweenLayers": "35",
+      "elk.spacing.componentComponent": "120",
+
+      // ✅ Placement + layering más estables
+      "elk.layered.nodePlacement.strategy": "NETWORK_SIMPLEX",
+      "elk.layered.layering.strategy": "NETWORK_SIMPLEX",
+
+      // ✅ Alineación suave (se ve “ordenado”)
+      "elk.layered.nodePlacement.bk.fixedAlignment": "BALANCED",
+
+      // ✅ Padding del grafo (margen alrededor)
+      "elk.padding": "[top=60,left=60,bottom=60,right=60]",
     },
     children: nodes.map((n) => ({
       id: n.id,
-      width: NODE_W,
-      height: NODE_H,
+      width: RF_NODE_SIZE.width,
+      height: RF_NODE_SIZE.height,
     })),
     edges: edges.map((e) => ({
       id: e.id,
@@ -31,34 +59,18 @@ export async function layoutWithElk(
     })),
   };
 
-  try {
-    const res = await elk.layout(graph as any);
+  const res = await elk.layout(graph);
 
-    const byId = new Map<string, { x: number; y: number }>();
-    for (const c of (res.children ?? []) as any[]) {
-      byId.set(c.id, { x: c.x ?? 0, y: c.y ?? 0 });
-    }
+  const byId = new Map((res.children ?? []).map((c) => [c.id, c]));
 
-    const laidOutNodes = nodes.map((n) => ({
+  const laidOutNodes = nodes.map((n) => {
+    const g = byId.get(n.id);
+    return {
       ...n,
-      position: byId.get(n.id) ?? n.position,
-    }));
+      position: { x: g?.x ?? 0, y: g?.y ?? 0 },
+      style: { ...(n.style ?? {}), width: RF_NODE_SIZE.width, height: RF_NODE_SIZE.height },
+    };
+  });
 
-    return { nodes: laidOutNodes, edges };
-  } catch {
-    // Fallback simple (grid) si ELK truena en runtime
-    const cols = 3;
-    const gapX = 340;
-    const gapY = 180;
-
-    const fallbackNodes = nodes.map((n, i) => ({
-      ...n,
-      position: {
-        x: (i % cols) * gapX,
-        y: Math.floor(i / cols) * gapY,
-      },
-    }));
-
-    return { nodes: fallbackNodes, edges };
-  }
+  return { nodes: laidOutNodes, edges };
 }

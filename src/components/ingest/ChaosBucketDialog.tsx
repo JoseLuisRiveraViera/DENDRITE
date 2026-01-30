@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { generateGraphAction } from "@/app/actions/graph";
 import { createSessionAction } from "@/app/actions/session";
 import { useDendriteStore } from "@/store/dendrite";
+import { saveSnapshot } from "@/lib/graphHistory";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -68,10 +69,15 @@ export function ChaosBucketDialog() {
 
       // 1) Guardar graph en store (setGraph pone status ready internamente)
       setGraph(graph);
+
+      // ✅ 1.1) Time Travel: guardar snapshot local
+      saveSnapshot(graph);
+
       toast.success("Graph generated.");
 
       // 2) Crear sesión shareable (KV/Redis)
       const sres = await createSessionAction({ graph });
+
       if (sres.ok) {
         setSessionId(sres.sessionId);
         router.replace(`/dashboard?s=${encodeURIComponent(sres.sessionId)}`);
@@ -113,6 +119,7 @@ export function ChaosBucketDialog() {
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Paste raw notes, slides text, bullet points..."
               className="min-h-[120px]"
+              disabled={isPending}
             />
           </div>
 
@@ -123,6 +130,7 @@ export function ChaosBucketDialog() {
               onChange={(e) => setLinks(e.target.value)}
               placeholder={`https://example.com/article\nhttps://www.youtube.com/watch?v=...`}
               className="min-h-[90px]"
+              disabled={isPending}
             />
             <p className="text-xs text-muted-foreground">
               Web links are grounded via URL Context. YouTube links are ingested as video input.

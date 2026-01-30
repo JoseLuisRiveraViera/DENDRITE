@@ -33,6 +33,10 @@ type DendriteState = {
   status: AnalysisStatus;
   error: string | null;
 
+  // ✅ playback (no persist)
+  isPlayback: boolean;
+  setPlayback: (v: boolean) => void;
+
   graph: DendriteGraph | null;
   selectedNodeId: string | null;
 
@@ -61,7 +65,6 @@ type DendriteState = {
 
   setSessionId: (id: string | null) => void;
 
-  // Si cargas session desde KV/Redis
   hydrateFromSession: (payload: {
     id: string;
     graph: DendriteGraph;
@@ -78,11 +81,16 @@ const STORAGE_KEY = "dendrite:v2";
 const initial = {
   status: "idle" as AnalysisStatus,
   error: null as string | null,
+
+  isPlayback: false,
+
   graph: null as DendriteGraph | null,
   selectedNodeId: null as string | null,
+
   chats: {} as Record<string, TutorMessage[]>,
   completed: {} as Record<string, boolean>,
   quizzes: {} as Record<string, Quiz | undefined>,
+
   sessionId: null as string | null,
 };
 
@@ -93,6 +101,8 @@ export const useDendriteStore = create<DendriteState>()(
 
       setStatus: (s) => set({ status: s }),
       setError: (e) => set({ error: e }),
+
+      setPlayback: (v) => set({ isPlayback: v }),
 
       setGraph: (g) =>
         set({
@@ -143,6 +153,7 @@ export const useDendriteStore = create<DendriteState>()(
           status: "ready",
           error: null,
           selectedNodeId: null,
+          isPlayback: false,
         });
       },
 
@@ -172,6 +183,9 @@ export const useDendriteStore = create<DendriteState>()(
         state.setStatus(state.graph ? "ready" : "idle");
         state.setError(null);
         state.selectNode(null);
+
+        // ✅ importante: nunca iniciar en modo playback
+        state.setPlayback(false);
       },
     }
   )

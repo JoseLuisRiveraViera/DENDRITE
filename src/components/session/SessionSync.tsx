@@ -11,9 +11,15 @@ export function SessionSync() {
   const completed = useDendriteStore((s) => s.completed);
   const quizzes = useDendriteStore((s) => s.quizzes);
 
+  // ✅ nuevo flag: cuando estás en playback, NO sync
+  const isPlayback = useDendriteStore((s) => s.isPlayback);
+
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
+    // ✅ No sync during playback preview
+    if (isPlayback) return;
+
     if (!sessionId || !graph) return;
 
     if (timer.current) clearTimeout(timer.current);
@@ -33,7 +39,7 @@ export function SessionSync() {
     return () => {
       if (timer.current) clearTimeout(timer.current);
     };
-  }, [sessionId, graph, chats, completed, quizzes]);
+  }, [isPlayback, sessionId, graph, chats, completed, quizzes]);
 
   return null;
 }

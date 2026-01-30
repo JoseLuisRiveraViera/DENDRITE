@@ -7,6 +7,10 @@ import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Sparkles, Play } from "lucide-react";
 
+type Props = {
+  onStartNode?: (id: string) => void; // ✅ micro-upgrade: centrar + abrir
+};
+
 function computeIncoming(edges: { source: string; target: string }[]) {
   const incoming = new Map<string, string[]>();
   for (const e of edges) {
@@ -40,14 +44,13 @@ function impactScore(
 
   for (const d of dependents) {
     const prereqs = incoming.get(d) ?? [];
-    // si TODOS los prereqs menos este ya están completos, este desbloquea al dependent
     const missing = prereqs.filter((p) => completed[p] !== true);
     if (missing.length === 1 && missing[0] === nodeId) score += 1;
   }
   return score;
 }
 
-export function ProgressHUD() {
+export function ProgressHUD({ onStartNode }: Props) {
   const graph = useDendriteStore((s) => s.graph);
   const completed = useDendriteStore((s) => s.completed);
   const selectNode = useDendriteStore((s) => s.selectNode);
@@ -66,7 +69,6 @@ export function ProgressHUD() {
       .filter((n) => completed[n.id] !== true)
       .filter((n) => isUnlocked(n.id, incoming, completed));
 
-    // best = más impacto; tie-breaker: prefer ghost first (cierra gaps rápido)
     const best = candidates
       .map((n) => ({
         node: n,
@@ -103,9 +105,7 @@ export function ProgressHUD() {
 
         <div className="mt-3 flex flex-wrap gap-2 text-[11px]">
           <span className="rounded-full border px-2 py-0.5">ghost: {stats.ghost}</span>
-          <span className="rounded-full border px-2 py-0.5">
-            source: {stats.total - stats.ghost}
-          </span>
+          <span className="rounded-full border px-2 py-0.5">source: {stats.total - stats.ghost}</span>
         </div>
 
         <div className="mt-3 rounded-lg border bg-muted/40 p-2">
@@ -117,15 +117,16 @@ export function ProgressHUD() {
           {stats.best ? (
             <div className="mt-2">
               <div className="text-sm font-semibold leading-tight">{stats.best.title}</div>
-              <div className="mt-1 text-xs text-muted-foreground line-clamp-2">
-                {stats.best.summary}
-              </div>
+              <div className="mt-1 text-xs text-muted-foreground line-clamp-2">{stats.best.summary}</div>
 
               <div className="mt-2 flex justify-end">
                 <Button
                   size="sm"
                   className="h-7 gap-2"
-                  onClick={() => selectNode(stats.best!.id)}
+                  onClick={() => {
+                    if (onStartNode) onStartNode(stats.best!.id);
+                    else selectNode(stats.best!.id);
+                  }}
                 >
                   <Play className="h-4 w-4" />
                   Start next

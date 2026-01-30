@@ -6,6 +6,8 @@ import { ShareSessionButton } from "@/components/session/ShareSessionButton";
 import { SessionHydrator } from "@/components/session/SessionHydrator";
 import { SessionSync } from "@/components/session/SessionSync";
 import { getSession } from "@/lib/sessionStore";
+import { GraphTimeTravelDialog } from "@/components/history/GraphTimeTravelDialog";
+
 
 export const dynamic = "force-dynamic";
 
@@ -44,6 +46,7 @@ export default async function DashboardPage({
           <ShareSessionButton />
           <ResetSessionButton />
           <ChaosBucketDialog />
+          <GraphTimeTravelDialog />
         </div>
       </header>
 

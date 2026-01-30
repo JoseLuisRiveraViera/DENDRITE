@@ -328,7 +328,22 @@ export function GraphCanvas() {
   return (
     <div className="relative h-full w-full">
       {/* ✅ WOW HUD */}
-      <ProgressHUD />
+      <ProgressHUD
+  onStartNode={(id) => {
+    setLockedFocusId(null);
+    const rf = rfRef.current;
+    if (rf) {
+      const n = rf.getNode(id);
+      if (n) {
+        try {
+          rf.fitView({ nodes: [n], padding: 0.4, duration: 450 });
+        } catch {}
+      }
+    }
+    selectNode(id);
+  }}
+/>
+
 
       {/* contador nodes/edges */}
       <div className="absolute left-3 top-3 z-10 rounded-md border bg-background/80 px-2 py-1 text-xs text-muted-foreground">
